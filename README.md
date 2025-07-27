@@ -210,6 +210,47 @@ all_urls = results.internal + results.external
 print(f"Total URLs found: {len(all_urls)}")
 ```
 
+### Real-time URL Processing with Callbacks
+
+You can process URLs as they're found using a custom callback function:
+
+```python
+def my_url_handler(url, is_external=False):
+    """Custom callback to handle URLs as they're discovered."""
+    scope = "EXTERNAL" if is_external else "INTERNAL"
+    print(f"[{scope}] Found: {url}")
+    
+    # Example: Save to database, send to API, etc.
+    if is_external:
+        # Handle external URLs differently
+        print(f"  -> External link to: {url}")
+    else:
+        # Handle internal URLs
+        print(f"  -> Internal page: {url}")
+
+# Create crawler with custom callback
+crawler = Crawler(
+    url="https://example.com",
+    recursive=True,
+    verbose=False,  # Disable default verbose output
+    _on_result_callback=my_url_handler  # Use our custom handler
+)
+
+crawler.fetch()
+crawler.extract_urls()
+
+# URLs are processed in real-time via the callback
+# but results are still available normally
+results = crawler.get_results()
+print(f"\nTotal processing complete: {len(results.internal + results.external)} URLs")
+```
+
+This is particularly useful for:
+- **Real-time processing**: Handle URLs immediately as they're found
+- **Custom filtering**: Apply your own logic to each URL
+- **Integration**: Send URLs to databases, APIs, or other systems
+- **Progress tracking**: Monitor crawling progress in real-time
+
 ---
 
 ## Dependencies
