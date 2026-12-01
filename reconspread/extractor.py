@@ -3,7 +3,7 @@ import requests
 import re
 from bs4 import BeautifulSoup
 from urllib.parse import urljoin, urlparse
-from typing import List, Set, Dict
+from typing import List, Set, Dict, Optional
 from dataclasses import dataclass
 import time
 import datetime
@@ -23,7 +23,7 @@ class Results:
 class Crawler:
     """A web crawler that extracts urls from websites."""
     
-    def __init__(self, url: str, max_pages: int = 50, timeout: int = 30, delay: float = 1.0, verbose: bool = False, recursive: bool = False, verify_ssl: bool = True, same_domain_only: bool = True, depth: int = 3, _on_result_callback = None):
+    def __init__(self, url: str, max_pages: int = 50, timeout: int = 30, delay: float = 1.0, verbose: bool = False, recursive: bool = False, verify_ssl: bool = True, same_domain_only: bool = True, depth: int = 3, _on_result_callback = None, session: Optional[requests.Session] = None):
         """
         Initialize the crawler.
         
@@ -35,6 +35,8 @@ class Crawler:
             verbose: Print every page being searched
             recursive: Follow every internal link (default: only crawl the final page after redirects)
             verify_ssl: Whether to verify SSL certificates (default: True)
+            session: Session used for every request (default: a new one). Pass a
+                session that restricts destinations to crawl untrusted URLs safely.
             same_domain_only: Whether to only extract URLs from the same domain (default: True)
             depth: The depth to go for recursiveness. Doesn't work if same_domain_only is set to True. 
         """
@@ -46,6 +48,7 @@ class Crawler:
         self.recursive = recursive
         self.depth = 1 if same_domain_only else depth
         self.verify_ssl = verify_ssl
+        self.session = session if session is not None else requests.Session()
         self.final_url = url
         self.same_domain_only = same_domain_only
         self.visited_urls: Set[str] = set()  # Stores normalized URLs to prevent duplicate visits
@@ -101,11 +104,9 @@ class Crawler:
     
     def _get_final_url(self, url: str) -> str:
         """Follow redirects to get the final URL."""
-        try:
-            response = requests.head(url, verify=self.verify_ssl, timeout=self.timeout, allow_redirects=True)
-            return response.url
-        except Exception:
-            return url
+        # Raised, never swallowed: returning the original URL hid an unreachable site.
+        response = self.session.head(url, verify=self.verify_ssl, timeout=self.timeout, allow_redirects=True)
+        return response.url
     
     def _is_same_domain(self, url: str, base_url: str) -> bool:
         """Check if URL belongs to the same domain."""
@@ -183,7 +184,7 @@ class Crawler:
                 print(f"Searching: {url}")
             
             # Get the page
-            response = requests.get(url, verify=self.verify_ssl, timeout=self.timeout)
+            response = self.session.get(url, verify=self.verify_ssl, timeout=self.timeout)
             
             # Only proceed if we get a 200 status code
             if response.status_code != 200:
@@ -294,7 +295,7 @@ class Crawler:
                 # Extract internal links for further crawling
                 if page_count < self.max_pages:
                     try:
-                        response = requests.get(current_url, verify=self.verify_ssl, timeout=self.timeout)
+                        response = self.session.get(current_url, verify=self.verify_ssl, timeout=self.timeout)
                         if response.status_code == 200:
                             soup = BeautifulSoup(response.text, 'html.parser')
                             new_links = self._extract_urls(soup, current_url)
